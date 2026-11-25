@@ -7,6 +7,25 @@
 #include "member4.h"
 using namespace std;
 
+// Unified integer input:
+// 1) If the user types a non-number, clear the error state and re-prompt
+//    (previously this caused an infinite "Invalid input" loop);
+// 2) Always consume the rest of the line so leftover characters never
+//    pollute the next menu read.
+int readInt(const string& prompt)
+{
+    cout << prompt;
+    int v;
+    while(!(cin >> v))
+    {
+        cin.clear();
+        cin.ignore(10000, '\n');
+        cout << "Invalid number, please re-enter: ";
+    }
+    cin.ignore(10000, '\n');
+    return v;
+}
+
 int main()
 {
     system("chcp 65001 > nul");  
@@ -90,12 +109,9 @@ int main()
         {
             int bid,uid;
             string title,content;
-            cout << "Input Board ID："; 
-            cin>>bid;
-            cout << "Input Simulated User ID (Passed from login module)："; 
-            cin>>uid;
-            cin.ignore(10000, '\n');
-            cout << "Post Title："; 
+            bid = readInt("Input Board ID：");
+            uid = readInt("Input Simulated User ID (Passed from login module)：");
+            cout << "Post Title：";
             getline(cin,title);
             cout << "Post Content："; 
             getline(cin,content);
@@ -116,15 +132,13 @@ int main()
         else if(opt ==3)
         {
             int bid;
-            cout << "Input Board ID："; 
-            cin>>bid;
+            bid = readInt("Input Board ID：");
             mgr.printBoardPosts(bid);
         }
         else if(opt ==4)
         {
             int pid;
-            cout << "Input Post ID："; 
-            cin>>pid;
+            pid = readInt("Input Post ID：");
             mgr.printPostDetail(pid);
             if(reportMgr.isMarked(pid)) {
                 cout << "[WARNING] This post has been marked by reports.\n";
@@ -133,13 +147,9 @@ int main()
         else if(opt ==5)
         {
             int pid, ruid; string c;
-            cout << "Reply to Post ID："; 
-            cin>>pid; 
-            cin.ignore(10000, '\n');
-            cout << "Input Reply Author User ID (Passed from login module)："; 
-            cin>>ruid; 
-            cin.ignore(10000, '\n');
-            cout << "Reply Content："; 
+            pid = readInt("Reply to Post ID：");
+            ruid = readInt("Input Reply Author User ID (Passed from login module)：");
+            cout << "Reply Content：";
             getline(cin,c);
             
             CheckResult cr = security.checkReply(c);
@@ -178,12 +188,10 @@ int main()
                 continue;
             }
             int userId = currentLoginUserId;
-            cout << "Input Post ID: ";
-            cin >> postId;
+            postId = readInt("Input Post ID: ");
             cout << "1. Like\n";
             cout << "2. Dislike\n";
-            cout << "Input vote option: ";
-            cin >> voteOption;
+            voteOption = readInt("Input vote option: ");
             VoteType voteType;
             if(voteOption == 1)
             {
@@ -215,14 +223,11 @@ int main()
                 continue;
             }
             int userId = currentLoginUserId;
-            cout << "Input Post ID: ";
-            cin >> postId;
-            cout << "Input Reply ID: ";
-            cin >> replyId;
+            postId = readInt("Input Post ID: ");
+            replyId = readInt("Input Reply ID: ");
             cout << "1. Like\n";
             cout << "2. Dislike\n";
-            cout << "Input vote option: ";
-            cin >> voteOption;
+            voteOption = readInt("Input vote option: ");
             VoteType voteType;
             if(voteOption == 1)
             {
@@ -248,10 +253,8 @@ int main()
         {
             int limit;
             int boardId;
-            cout << "Input ranking limit: ";
-            cin >> limit;
-            cout << "Input Board ID (-1 for all boards): ";
-            cin >> boardId;
+            limit = readInt("Input ranking limit: ");
+            boardId = readInt("Input Board ID (-1 for all boards): ");
             popularity.printHotPosts(
                 limit,
                 boardId
@@ -261,10 +264,8 @@ int main()
         {
             int limit;
             int boardId;
-            cout << "Input post limit: ";
-            cin >> limit;
-            cout << "Input Board ID (-1 for all boards): ";
-            cin >> boardId;
+            limit = readInt("Input post limit: ");
+            boardId = readInt("Input Board ID (-1 for all boards): ");
             popularity.printLatestPosts(
                 limit,
                 boardId
@@ -273,8 +274,7 @@ int main()
         else if(opt == 13)
         {
             int postId;
-            cout << "Input Post ID: ";
-            cin >> postId;
+            postId = readInt("Input Post ID: ");
             popularity.printPostPopularity(postId);
         }
         else if(opt == 14)
@@ -303,8 +303,7 @@ int main()
         else if(opt == 17)
         {
             int postId;
-            cout << "Input Post ID: "; cin >> postId;
-            cin.ignore(10000, '\n');
+            postId = readInt("Input Post ID: ");
             int r = um.toggleCollection(postId);
             if(r == 1) cout << "Collection toggled.\n";
         }
@@ -364,9 +363,7 @@ int main()
         {
             int pid;
             string uname, reason;
-            cout << "Input Post ID: ";
-            cin >> pid;
-            cin.ignore(10000, '\n');
+            pid = readInt("Input Post ID: ");
             cout << "Input Username: ";
             getline(cin, uname);
             cout << "Input Report Reason: ";
