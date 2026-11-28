@@ -37,16 +37,11 @@ int main()
     um.loadFromFile("member3_data.txt");
     
     SensitiveWordFilter filter;
-    filter.addWord("idiot");
-    filter.addWord("badschool");
-    filter.addWord("cheat");
-    filter.addWord("ghostwrite");
-    filter.addWord("gambling");
-    filter.addWord("cheathack");
-    filter.addWord("fuck");
-    filter.addWord("shit");
-    filter.addWord("wechattransfer");
-    filter.loadFromFile("sensitive_words.txt");
+    // URS SEC-2.x: 违禁词只从外部配置读取，禁止在 C++ 代码中硬编码。
+    // 模板文件为 data/ban_words.txt，增删词条无需修改源代码。
+    if (!filter.loadFromFile("data/ban_words.txt")) {
+        cerr << "Warning: cannot load data/ban_words.txt; sensitive word filter is empty.\n";
+    }
     
     ReportManager reportMgr(3);
     reportMgr.loadFromFile("reports.csv");

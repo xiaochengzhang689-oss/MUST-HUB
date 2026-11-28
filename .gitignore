@@ -1,0 +1,21 @@
+# ===== 构建产物 =====
+app.exe
+*.exe
+*.o
+*.obj
+musthub
+musthub.exe
+
+# ===== 运行时生成的数据文件 =====
+# 注意：data/ban_words.txt 是提交到仓库的模板，不受此规则影响
+member1_data.txt
+member3_data.txt
+reports.csv
+sensitive_words.txt
+_test_report.csv
+
+# ===== 编辑器 / 系统文件 =====
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db

@@ -63,18 +63,30 @@ The system adopts a layered modular architecture with clear responsibilities and
 ## Directory Structure
 
 ```
-Campus-BBS/
-├── main.cpp              # Main program entry: menu and control logic
-├── member1.h             # Post & reply management module header
-├── member1.cpp           # Post & reply management implementation
-├── member2.h             # Popularity & voting module header
-├── member2.cpp           # Popularity & voting implementation
-├── member3.h             # User account module header
-├── member3.cpp           # User account implementation
-├── member4.h             # Content security module header
-├── member4.cpp           # Content security implementation
-├── sensitive_words.txt   # Optional: sensitive word dictionary file
-└── README.md             # Project documentation
+MUST-HUB/
+├── README.md             # Project documentation
+├── Makefile              # Unified build: make (g++ -std=c++17)
+├── .gitignore
+├── figures_ch3.py
+├── docs/                 # UML / use-case documents
+│   ├── UC1.puml ... UC10.puml
+│   ├── use_case.puml
+│   └── UML.txt
+├── include/              # All headers
+│   ├── common.h          # Shared structs / txt format / enums (used by all)
+│   ├── member1.h
+│   ├── member2.h
+│   ├── member3.h
+│   └── member4.h
+├── src/                  # All C++ sources
+│   ├── main.cpp
+│   ├── member1.cpp
+│   ├── member2.cpp
+│   ├── member3.cpp
+│   └── member4.cpp
+├── data/
+│   └── ban_words.txt     # Sensitive word template (committed)
+└── test/                 # Unit tests to be added
 ```
 
 Data files auto-generated on first run: `member1_data.txt` (posts), `member3_data.txt` (users), `reports.csv` (reports).
@@ -84,21 +96,24 @@ Data files auto-generated on first run: `member1_data.txt` (posts), `member3_dat
 ## Build & Run Instructions
 
 ### Build Requirements
-- Compiler must support C++11 or later
+- Compiler must support C++17 (`g++ -std=c++17` is the unified standard)
 - All source files must be compiled together; compiling `main.cpp` alone is not allowed
 
 ### Command Line Build (Recommended)
 ```bash
-# Windows (MinGW)
-g++ -std=c++11 -O2 main.cpp member1.cpp member2.cpp member3.cpp member4.cpp -o MUST-PU.exe
+make            # builds ./musthub (or musthub.exe on Windows)
+make run        # build and run
+make clean      # remove build outputs
+```
 
-# Linux / macOS
-g++ -std=c++11 -O2 main.cpp member1.cpp member2.cpp member3.cpp member4.cpp -o MUST-PU
+Equivalent manual command:
+```bash
+g++ -std=c++17 -Wall -Iinclude src/*.cpp -o musthub
 ```
 
 ### IDE Build
-- **Dev-C++ / Code::Blocks**: Create a console project, add all source files, set compiler standard to C++11, then compile and run.
-- **Visual Studio**: Create an empty project, add all source files, set character set to UTF-8 and language standard to C++11 in project properties.
+- **Dev-C++ / Code::Blocks**: Create a console project, add all source files from `src/`, add `include/` to the include path, set compiler standard to C++17, then compile and run.
+- **Visual Studio**: Create an empty project, add all source files from `src/`, add `include/` to the include path, set character set to UTF-8 and language standard to C++17 in project properties.
 
 ### Running
 - Launch the program in the same directory as the executable.
@@ -157,7 +172,7 @@ One user can report a post only once. After reaching the threshold (3 reports), 
 
 - **Posts/User Data**: Length-prefix serialization — strings are preceded by their length, preserving newlines, spaces, and special characters without truncation.
 - **Report Data**: Standard CSV format with proper escaping for commas, quotes, and newlines. Compatible with Excel.
-- **Sensitive Word Dictionary**: Plain text line-by-line format. Comment lines (starting with `#`) and empty lines are ignored.
+- **Sensitive Word Dictionary**: `data/ban_words.txt` — plain text, one word per line; comment lines (starting with `#`) and empty lines are ignored. Edit this file to add/remove forbidden words without changing C++ source code (URS SEC-2.x).
 
 ---
 
