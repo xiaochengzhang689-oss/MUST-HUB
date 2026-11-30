@@ -1,6 +1,6 @@
 #include "member2.h"
 #include "member1.h"
-// #include "whc.h"//后面whc有.h文件再做修改
+// #include "whc.h"//Modify later once whc.h is available
 
 #include <algorithm>
 #include <cmath>

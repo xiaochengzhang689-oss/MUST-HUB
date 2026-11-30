@@ -1,4 +1,4 @@
-# ===== 构建产物 =====
+# ===== Build artifacts =====
 app.exe
 *.exe
 *.o
@@ -6,15 +6,15 @@ app.exe
 musthub
 musthub.exe
 
-# ===== 运行时生成的数据文件 =====
-# 注意：data/ban_words.txt 是提交到仓库的模板，不受此规则影响
+# ===== Runtime-generated data files =====
+# Note: data/ban_words.txt is a template committed to the repository and is not affected by this rule
 member1_data.txt
 member3_data.txt
 reports.csv
 sensitive_words.txt
 _test_report.csv
 
-# ===== 编辑器 / 系统文件 =====
+# ===== Editor / system files =====
 .vscode/
 .idea/
 .DS_Store

@@ -1,10 +1,10 @@
-# MUST-HUB 敏感词过滤配置模板（URS SEC-2.x）
+# MUST-HUB sensitive word filter configuration template (URS SEC-2.x)
 # ---------------------------------------------------------------
-# 格式：每行一个违禁词；以 # 开头的行和空行会被忽略。
-# 规则：增删违禁词只需修改本文件，无需改动任何 C++ 源代码。
-# 匹配：自动做归一化处理（全角转半角、统一小写、忽略分隔符与符号），
-#       因此 "che at" / "che-at" / "ＦＵＣＫ" 等变体也会被识别。
-# 说明：以下词条为模板示例，请按实际业务需求替换或扩充。
+# Format: one banned word per line; lines starting with # and blank lines are ignored.
+# Rules: to add or remove banned words, just edit this file; no C++ source changes are needed.
+# Matching: normalization is applied automatically (full-width to half-width, lowercase normalization, ignoring separators and symbols),
+#       so variants like "che at" / "che-at" / "ＦＵＣＫ" are also recognized.
+# Note: the entries below are template examples; replace or extend them according to actual requirements.
 # ---------------------------------------------------------------
 
 idiot

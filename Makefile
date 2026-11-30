@@ -1,4 +1,4 @@
-# MUST-HUB Makefile — 统一使用 g++ / C++17
+# MUST-HUB Makefile — consistently use g++ / C++17
 CXX = g++
 CXXFLAGS = -std=c++17 -Wall -Iinclude
 
@@ -20,6 +20,6 @@ $(TARGET): $(SRC)
 run: $(TARGET)
 	./$(TARGET)
 
-# 清理编译产物（Windows MinGW 下 rm 可用；若无 rm 可改用 del /f）
+# Clean build artifacts (rm works under Windows MinGW; if rm is unavailable, use del /f instead)
 clean:
 	rm -f $(TARGET) $(TARGET).exe app.exe *.o

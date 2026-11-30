@@ -2,10 +2,10 @@
 #define COMMON_H
 
 // -----------------------------------------------------------------------------
-// MUST-HUB 共享定义（所有人共用）
-// 放置在本项目 include/ 目录下，编译时通过 Makefile 的 -Iinclude 引入。
-// 说明：当前各业务模块仍保留各自的结构体定义；后续统一数据模型时，
-//       请避免与 member1.h / member3.h 中的同名结构体重复定义。
+// MUST-HUB shared definitions (used by everyone)
+// Placed in this project's include/ directory and included at compile time via Makefile's -Iinclude.
+// Note: each module still keeps its own struct definitions; when unifying the data model later,
+//       avoid duplicate definitions of structs with the same names as those in member1.h / member3.h.
 // -----------------------------------------------------------------------------
 
 #include <string>

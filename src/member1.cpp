@@ -134,8 +134,8 @@ void PostReplyManager::printBoardPosts(int boardId)
     }
     for(auto &p : posts)
     {
-        cout << "postId:"<<p.postId<<"｜Title:"<<p.title
-             <<"｜Downgraded:"<<(p.isDowngraded?"Yes":"No")<<endl;
+        cout << "postId:"<<p.postId<<"|Title:"<<p.title
+             <<"|Downgraded:"<<(p.isDowngraded?"Yes":"No")<<endl;
     }
 }
 
@@ -148,9 +148,9 @@ void PostReplyManager::printPostDetail(int postId)
         return;
     }
     cout << "\n========Post Detail postId:"<<p->postId<<"========\n";
-    cout << "Title："<<p->title<<endl;
-    cout << "Content："<<p->content<<endl;
-    cout << "Downgraded："<< (p->isDowngraded?"YES":"NO") <<endl;
+    cout << "Title:"<<p->title<<endl;
+    cout << "Content:"<<p->content<<endl;
+    cout << "Downgraded:"<< (p->isDowngraded?"YES":"NO") <<endl;
     cout << "---Reply List---\n";
     auto rep = getRepliesOfPost(postId);
     for(auto &r : rep)
@@ -233,7 +233,7 @@ void PostReplyManager::loadFromFile(const string &filename)
 
 void PostReplyManager::runUnitTest()
 {
-    cout << "\n======【Unit Test Start】Member1 Module ======\n";
+    cout << "\n======[Unit Test Start]Member1 Module ======\n";
     int passed = 0, failed = 0;
 
     int pid = createPost(2, 1001, "Test Post", "Wait for auto downgrade");

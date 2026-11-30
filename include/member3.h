@@ -10,10 +10,10 @@
 
 using namespace std;
 
-// 全局登录会话变量：在 member3.cpp 中唯一定义，其他模块通过 extern 引用
+// Global login session variable: defined only in member3.cpp and referenced by other modules via extern
 extern int currentLoginUserId;
 
-// 用户结构体
+// User struct
 struct User
 {
     int userId;
@@ -23,7 +23,7 @@ struct User
     User(int uid, string un, string pw);
 };
 
-// 收藏结构体：多用户版本，userId+postId唯一约束
+// Collection struct: multi-user version with a unique userId+postId constraint
 struct Collection
 {
     int collectionId;
@@ -36,7 +36,7 @@ struct Collection
 class UserManager
 {
 private:
-    PostReplyManager& postMgr;  // 引用成员1的帖子管理器，访问公共数据
+    PostReplyManager& postMgr;  // Reference to member1's post manager for shared data access
     vector<User> userList;
     vector<Collection> collectionList;
     int nextUserId;
@@ -48,36 +48,36 @@ private:
 public:
     UserManager(PostReplyManager& mgr);
 
-    // 注册：成功返回userId，失败返回-1
+    // Register: returns userId on success, -1 on failure
     int registerUser(string username, string password);
 
-    // 登录：成功设置全局currentLoginUserId并返回userId，失败返回-1
+    // Login: sets the global currentLoginUserId and returns userId on success, -1 on failure
     int login(string username, string password);
 
-    // 退出登录
+    // Log out
     void logout();
 
-    // 切换收藏状态：已收藏则取消，未收藏则添加；成功返回1，失败返回-1
+    // Toggle collection status: remove if already collected, add if not; returns 1 on success, -1 on failure
     int toggleCollection(int postId);
 
-    // 获取当前用户的所有帖子
+    // Get all posts of the current user
     vector<Post> getMyPosts();
 
-    // 获取当前用户的所有回复
+    // Get all replies of the current user
     vector<Reply> getMyReplies();
 
-    // 获取当前用户收藏的所有帖子ID
+    // Get IDs of all posts collected by the current user
     vector<int> getMyCollectionPostIds();
 
     void printMyPosts();
     void printMyReplies();
     void printMyCollections();
 
-    // 持久化：格式完全对齐成员1的长度前缀序列化
+    // Persistence: format fully matches member1's length-prefixed serialization
     void saveToFile(const string &filename);
     void loadFromFile(const string &filename);
 
-    // 模块单元测试
+    // Module unit tests
     void runUnitTest();
 };
 

@@ -6,12 +6,12 @@
 #include <string>
 #include <vector>
 
-// PostReplyManager 和 Post 应该在成员1的头文件中定义。
-// 这里使用前向声明，避免重复定义。
+// PostReplyManager and Post should be defined in member1's header file.
+// Forward declarations are used here to avoid duplicate definitions.
 struct Post;
 class PostReplyManager;
 
-// 投票类型
+// Vote types
 enum VoteType
 {
     NO_VOTE = 0,
@@ -19,14 +19,14 @@ enum VoteType
     DOWN_VOTE = -1
 };
 
-// 投票统计结果
+// Vote statistics
 struct VoteSummary
 {
     int likes = 0;
     int dislikes = 0;
 };
 
-// 热帖或最新帖子查询结果
+// Hot post or latest post query result
 struct HotPostResult
 {
     int postId;
@@ -47,54 +47,54 @@ struct HotPostResult
 class PopularityModule
 {
 private:
-    // 对成员1的帖子管理器进行引用
+    // Reference to member1's post manager
     PostReplyManager &manager;
 
-    // 帖子投票记录
+    // Post vote records
     //
-    // 第一层 key：postId
-    // 第二层 key：userId
-    // value：1 表示点赞，-1 表示点踩
+    // First-level key: postId
+    // Second-level key: userId
+    // value: 1 means upvote, -1 means downvote
     std::map<int, std::map<int, int>> postVoteRecords;
 
-    // 回复投票记录
+    // Reply vote records
     //
-    // 第一层 key：replyId
-    // 第二层 key：userId
-    // value：1 表示点赞，-1 表示点踩
+    // First-level key: replyId
+    // Second-level key: userId
+    // value: 1 means upvote, -1 means downvote
     std::map<int, std::map<int, int>> replyVoteRecords;
 
-    // 热度计算参数
+    // Popularity calculation parameters
     double likeWeight = 3.0;
     double dislikeWeight = 2.0;
     double replyWeight = 2.0;
 
-    // 时间衰减参数
+    // Time decay parameters
     double decayDays = 2.0;
     double decayPower = 0.8;
 
-    // 检查用户是否登录
+    // Check whether a user is logged in
     bool isValidUser(int userId) const;
 
-    // 检查帖子是否存在
+    // Check whether a post exists
     bool isPostExist(int postId) const;
 
-    // 检查回复是否存在，并确认回复属于指定帖子
+    // Check whether a reply exists and belongs to the specified post
     bool isReplyExist(int replyId, int postId) const;
 
-    // 统计指定帖子或回复的点赞和点踩数量
+    // Count upvotes and downvotes for a specified post or reply
     VoteSummary countVotes(
         const std::map<int, std::map<int, int>> &voteRecords,
         int targetId
     ) const;
 
-    // 计算距离最后回复的天数
+    // Calculate the number of days since the last reply
     double getInactiveDays(std::time_t lastReplyTime) const;
 
-    // 获取指定帖子的回复数量
+    // Get the reply count of a specified post
     int getReplyCount(int postId) const;
 
-    // 根据投票、回复和时间计算热度
+    // Calculate popularity based on votes, replies, and time
     double calculateScoreByData(
         int likes,
         int dislikes,
@@ -102,30 +102,30 @@ private:
         std::time_t lastReplyTime
     ) const;
 
-    // 将 Post 转换为排行榜结果
+    // Convert a Post into a leaderboard result
     HotPostResult makeResult(const Post &post) const;
 
 public:
     explicit PopularityModule(PostReplyManager &mgr);
 
-    // 帖子投票
+    // Vote on a post
     //
-    // 返回值：
-    // -1：操作失败
-    //  0：取消原有投票
-    //  1：新增投票或修改投票
+    // Return values:
+    // -1: operation failed
+    //  0: cancel the existing vote
+    //  1: add a new vote or modify an existing vote
     int votePost(
         int postId,
         int userId,
         VoteType voteType
     );
 
-    // 回复投票
+    // Vote on a reply
     //
-    // 返回值：
-    // -1：操作失败
-    //  0：取消原有投票
-    //  1：新增投票或修改投票
+    // Return values:
+    // -1: operation failed
+    //  0: cancel the existing vote
+    //  1: add a new vote or modify an existing vote
     int voteReply(
         int postId,
         int replyId,
@@ -133,64 +133,64 @@ public:
         VoteType voteType
     );
 
-    // 查询帖子投票统计
+    // Query vote statistics for a post
     VoteSummary getPostVoteSummary(int postId) const;
 
-    // 查询回复投票统计
+    // Query vote statistics for a reply
     VoteSummary getReplyVoteSummary(int replyId) const;
 
-    // 计算单个帖子的热度
+    // Calculate the popularity of a single post
     //
-    // 帖子不存在时返回 -1.0
+    // Return -1.0 if the post does not exist
     double calculatePostScore(int postId);
 
-    // 获取热帖排行榜
+    // Get the hot posts leaderboard
     //
-    // boardId == -1 表示查询全部板块
+    // boardId == -1 means query all boards
     std::vector<HotPostResult> getHotPosts(
         int limit,
         int boardId = -1
     );
 
-    // 获取最新帖子排行榜
+    // Get the latest posts leaderboard
     //
-    // boardId == -1 表示查询全部板块
+    // boardId == -1 means query all boards
     std::vector<HotPostResult> getLatestPosts(
         int limit,
         int boardId = -1
     );
 
-    // 打印热帖排行榜
+    // Print the hot posts leaderboard
     void printHotPosts(
         int limit,
         int boardId = -1
     );
 
-    // 打印最新帖子排行榜
+    // Print the latest posts leaderboard
     void printLatestPosts(
         int limit,
         int boardId = -1
     );
 
-    // 打印单个帖子的热度信息
+    // Print popularity information for a single post
     void printPostPopularity(int postId);
 
-    // 获取帖子投票记录，供成员4保存数据
+    // Get post vote records for member4 to save
     const std::map<int, std::map<int, int>> &
     getPostVoteRecords() const;
 
-    // 获取回复投票记录，供成员4保存数据
+    // Get reply vote records for member4 to save
     const std::map<int, std::map<int, int>> &
     getReplyVoteRecords() const;
 
-    // 从文件加载帖子投票记录
+    // Load post vote records from a file
     void loadPostVote(
         int postId,
         int userId,
         int vote
     );
 
-    // 从文件加载回复投票记录
+    // Load reply vote records from a file
     void loadReplyVote(
         int replyId,
         int userId,

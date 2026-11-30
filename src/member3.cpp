@@ -1,9 +1,9 @@
 #include "member3.h"
 
-// 全局登录会话变量：本文件唯一定义，其他模块通过extern引用
+// Global login session variable: defined only in this file, referenced by other modules via extern
 int currentLoginUserId = -1;
 
-// ==================== 结构体构造函数 ====================
+// ==================== Struct constructors ====================
 User::User(int uid, string un, string pw) : userId(uid), username(un), password(pw)
 {
     createTime = time(nullptr);
@@ -14,7 +14,7 @@ Collection::Collection(int cid, int uid, int pid) : collectionId(cid), userId(ui
     collectTime = time(nullptr);
 }
 
-// ==================== 内部工具函数：和成员1写法完全一致 ====================
+// ==================== Internal utility functions: exactly the same style as member1 ====================
 void UserManager::writeStr(ofstream &fout, const string &s)
 {
     fout << s.size() << "\n" << s << "\n";
@@ -31,7 +31,7 @@ string UserManager::readStr(ifstream &fin)
     return s;
 }
 
-// ==================== 类实现 ====================
+// ==================== Class implementation ====================
 UserManager::UserManager(PostReplyManager& mgr) : postMgr(mgr), nextUserId(1), nextCollectionId(1)
 {
 }
@@ -113,10 +113,10 @@ vector<Post> UserManager::getMyPosts()
     if (currentLoginUserId == -1)
         return res;
 
-    // 遍历前强制刷新降级状态，严格遵守约定
+    // Force-refresh the downgrade status before traversal, strictly following the convention
     postMgr.refreshDowngradeAllPosts();
 
-    // 直接访问成员1的public容器postList
+    // Directly access member1's public container postList
     for (int i = 0; i < postMgr.postList.size(); i++)
     {
         if (postMgr.postList[i].authorUserId == currentLoginUserId)
@@ -133,7 +133,7 @@ vector<Reply> UserManager::getMyReplies()
     if (currentLoginUserId == -1)
         return res;
 
-    // 直接访问成员1的public容器replyList
+    // Directly access member1's public container replyList
     for (int i = 0; i < postMgr.replyList.size(); i++)
     {
         if (postMgr.replyList[i].authorUserId == currentLoginUserId)
@@ -171,7 +171,7 @@ void UserManager::printMyPosts()
     }
     for (auto& p : posts)
     {
-        cout << "postId:" << p.postId << "｜Title:" << p.title << endl;
+        cout << "postId:" << p.postId << "|Title:" << p.title << endl;
     }
 }
 
@@ -186,7 +186,7 @@ void UserManager::printMyReplies()
     }
     for (auto& r : replies)
     {
-        cout << "replyId:" << r.replyId << "｜postId:" << r.postId << "｜Content:" << r.content << endl;
+        cout << "replyId:" << r.replyId << "|postId:" << r.postId << "|Content:" << r.content << endl;
     }
 }
 
@@ -204,12 +204,12 @@ void UserManager::printMyCollections()
         Post* p = postMgr.getPostById(pid);
         if (p != nullptr)
         {
-            cout << "postId:" << p->postId << "｜Title:" << p->title << endl;
+            cout << "postId:" << p->postId << "|Title:" << p->title << endl;
         }
     }
 }
 
-// ==================== 持久化：完全对齐成员1格式 ====================
+// ==================== Persistence: fully matches member1's format ====================
 void UserManager::saveToFile(const string &filename)
 {
     ofstream fout(filename);
@@ -294,10 +294,10 @@ void UserManager::loadFromFile(const string &filename)
     cout << "[INFO] Data loaded from " << filename << "\n";
 }
 
-// ==================== 单元测试 ====================
+// ==================== Unit tests ====================
 void UserManager::runUnitTest()
 {
-    cout << "\n======【Unit Test Start】Member3 Module ======\n";
+    cout << "\n======[Unit Test Start]Member3 Module ======\n";
 
     int uid1 = registerUser("testuser1", "123456");
     if (uid1 > 0) cout << "[PASS] Register normal user success\n";

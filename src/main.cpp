@@ -37,8 +37,8 @@ int main()
     um.loadFromFile("member3_data.txt");
     
     SensitiveWordFilter filter;
-    // URS SEC-2.x: 违禁词只从外部配置读取，禁止在 C++ 代码中硬编码。
-    // 模板文件为 data/ban_words.txt，增删词条无需修改源代码。
+    // URS SEC-2.x: banned words are read only from external configuration and must not be hardcoded in C++ code.
+    // The template file is data/ban_words.txt; adding or removing entries requires no source changes.
     if (!filter.loadFromFile("data/ban_words.txt")) {
         cerr << "Warning: cannot load data/ban_words.txt; sensitive word filter is empty.\n";
     }
@@ -51,7 +51,7 @@ int main()
     int opt;
     while(true)
     {
-        cout << "\n=====【Main Menu｜Integrated System】=====\n";
+        cout << "\n=====[Main Menu | Integrated System]=====\n";
         cout << "1. View Board List\n";
         cout << "2. Create Post\n";
         cout << "3. View Visible Posts In Board\n";
@@ -83,7 +83,7 @@ int main()
         cout << "29. Load Report Data From File\n";
         cout << "30. Run Member4 Unit Test\n";
         cout << "0. Exit\n";
-        cout << "Please input option：";
+        cout << "Please input option:";
         
         string optionLine;
         getline(cin, optionLine);
@@ -104,11 +104,11 @@ int main()
         {
             int bid,uid;
             string title,content;
-            bid = readInt("Input Board ID：");
-            uid = readInt("Input Simulated User ID (Passed from login module)：");
-            cout << "Post Title：";
+            bid = readInt("Input Board ID:");
+            uid = readInt("Input Simulated User ID (Passed from login module):");
+            cout << "Post Title:";
             getline(cin,title);
-            cout << "Post Content："; 
+            cout << "Post Content:"; 
             getline(cin,content);
             
             CheckResult cr = security.checkPost(title, content);
@@ -127,13 +127,13 @@ int main()
         else if(opt ==3)
         {
             int bid;
-            bid = readInt("Input Board ID：");
+            bid = readInt("Input Board ID:");
             mgr.printBoardPosts(bid);
         }
         else if(opt ==4)
         {
             int pid;
-            pid = readInt("Input Post ID：");
+            pid = readInt("Input Post ID:");
             mgr.printPostDetail(pid);
             if(reportMgr.isMarked(pid)) {
                 cout << "[WARNING] This post has been marked by reports.\n";
@@ -142,9 +142,9 @@ int main()
         else if(opt ==5)
         {
             int pid, ruid; string c;
-            pid = readInt("Reply to Post ID：");
-            ruid = readInt("Input Reply Author User ID (Passed from login module)：");
-            cout << "Reply Content：";
+            pid = readInt("Reply to Post ID:");
+            ruid = readInt("Input Reply Author User ID (Passed from login module):");
+            cout << "Reply Content:";
             getline(cin,c);
             
             CheckResult cr = security.checkReply(c);
