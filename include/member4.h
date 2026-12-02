@@ -6,6 +6,7 @@
 #include <string>
 #include <map>
 #include <set>
+#include "include/common.h"
 
 using namespace std;
 
@@ -19,12 +20,6 @@ struct NormalizeResult {
     string text;
     vector<size_t> startPos;
     vector<size_t> endPos;
-};
-
-struct ReportRecord {
-    int postId;
-    string userId;
-    string reason;
 };
 
 struct CheckResult {
@@ -48,17 +43,18 @@ private:
 class ReportManager {
 public:
     explicit ReportManager(int threshold = 3);
-    ReportStatus report(int postId, const string& userId, const string& reason);
+    ReportStatus report(int postId, const string& reporterId);
     int getReportCount(int postId) const;
     bool isMarked(int postId) const;
     vector<int> getMarkedPosts() const;
-    const vector<ReportRecord>& getAllRecords() const;
+    const vector<Report>& getAllRecords() const;
     bool saveToFile(const string& path) const;
     bool loadFromFile(const string& path);
 private:
     int threshold;
-    vector<ReportRecord> records;
+    vector<Report> records;
     map<int, set<string>> reporters;
+    int nextReportId;
 };
 
 class ContentSecurity {
@@ -66,7 +62,7 @@ public:
     ContentSecurity(SensitiveWordFilter& filter, ReportManager& reporter);
     CheckResult checkPost(const string& title, const string& content) const;
     CheckResult checkReply(const string& content) const;
-    ReportStatus reportPost(int postId, const string& userId, const string& reason);
+    ReportStatus reportPost(int postId, const string& reporterId);
     bool isPostMarked(int postId) const;
 private:
     SensitiveWordFilter& filter;
