@@ -1,20 +1,7 @@
 #include "member3.h"
 
-// Global login session variable: defined only in this file, referenced by other modules via extern
-int currentLoginUserId = -1;
+string currentLoginUsername = "";
 
-// ==================== Struct constructors ====================
-User::User(int uid, string un, string pw) : userId(uid), username(un), password(pw)
-{
-    createTime = time(nullptr);
-}
-
-Collection::Collection(int cid, int uid, int pid) : collectionId(cid), userId(uid), postId(pid)
-{
-    collectTime = time(nullptr);
-}
-
-// ==================== Internal utility functions: exactly the same style as member1 ====================
 void UserManager::writeStr(ofstream &fout, const string &s)
 {
     fout << s.size() << "\n" << s << "\n";
@@ -31,8 +18,7 @@ string UserManager::readStr(ifstream &fin)
     return s;
 }
 
-// ==================== Class implementation ====================
-UserManager::UserManager(PostReplyManager& mgr) : postMgr(mgr), nextUserId(1), nextCollectionId(1)
+UserManager::UserManager(PostReplyManager& mgr) : postMgr(mgr), nextFavouriteId(1)
 {
 }
 
@@ -44,7 +30,7 @@ int UserManager::registerUser(string username, string password)
         return -1;
     }
 
-    for (int i = 0; i < userList.size(); i++)
+    for (size_t i = 0; i < userList.size(); i++)
     {
         if (userList[i].username == username)
         {
@@ -53,19 +39,22 @@ int UserManager::registerUser(string username, string password)
         }
     }
 
-    User newUser(nextUserId, username, password);
-    userList.push_back(newUser);
-    return nextUserId++;
+    User u;
+    u.username = username;
+    u.password = password;
+    u.createdAt = time(nullptr);
+    userList.push_back(u);
+    return 1;
 }
 
 int UserManager::login(string username, string password)
 {
-    for (int i = 0; i < userList.size(); i++)
+    for (size_t i = 0; i < userList.size(); i++)
     {
         if (userList[i].username == username && userList[i].password == password)
         {
-            currentLoginUserId = userList[i].userId;
-            return userList[i].userId;
+            currentLoginUsername = userList[i].username;
+            return 1;
         }
     }
     cout << "[ERROR] Invalid username or password.\n";
@@ -74,12 +63,12 @@ int UserManager::login(string username, string password)
 
 void UserManager::logout()
 {
-    currentLoginUserId = -1;
+    currentLoginUsername = "";
 }
 
-int UserManager::toggleCollection(int postId)
+int UserManager::toggleFavourite(int postId)
 {
-    if (currentLoginUserId == -1)
+    if (currentLoginUsername.empty())
     {
         cout << "[ERROR] Please login first.\n";
         return -1;
@@ -92,34 +81,36 @@ int UserManager::toggleCollection(int postId)
         return -1;
     }
 
-    for (int i = 0; i < collectionList.size(); i++)
+    for (size_t i = 0; i < favouriteList.size(); i++)
     {
-        if (collectionList[i].userId == currentLoginUserId && collectionList[i].postId == postId)
+        if (favouriteList[i].userId == currentLoginUsername && favouriteList[i].postId == postId)
         {
-            collectionList.erase(collectionList.begin() + i);
+            favouriteList.erase(favouriteList.begin() + i);
             return 1;
         }
     }
 
-    Collection newColl(nextCollectionId, currentLoginUserId, postId);
-    collectionList.push_back(newColl);
-    nextCollectionId++;
+    Favourite f;
+    f.favouriteId = nextFavouriteId;
+    f.postId = postId;
+    f.userId = currentLoginUsername;
+    f.savedAt = time(nullptr);
+    favouriteList.push_back(f);
+    nextFavouriteId++;
     return 1;
 }
 
 vector<Post> UserManager::getMyPosts()
 {
     vector<Post> res;
-    if (currentLoginUserId == -1)
+    if (currentLoginUsername.empty())
         return res;
 
-    // Force-refresh the downgrade status before traversal, strictly following the convention
     postMgr.refreshDowngradeAllPosts();
 
-    // Directly access member1's public container postList
-    for (int i = 0; i < postMgr.postList.size(); i++)
+    for (size_t i = 0; i < postMgr.postList.size(); i++)
     {
-        if (postMgr.postList[i].authorUserId == currentLoginUserId)
+        if (postMgr.postList[i].authorId == currentLoginUsername)
         {
             res.push_back(postMgr.postList[i]);
         }
@@ -130,13 +121,12 @@ vector<Post> UserManager::getMyPosts()
 vector<Reply> UserManager::getMyReplies()
 {
     vector<Reply> res;
-    if (currentLoginUserId == -1)
+    if (currentLoginUsername.empty())
         return res;
 
-    // Directly access member1's public container replyList
-    for (int i = 0; i < postMgr.replyList.size(); i++)
+    for (size_t i = 0; i < postMgr.replyList.size(); i++)
     {
-        if (postMgr.replyList[i].authorUserId == currentLoginUserId)
+        if (postMgr.replyList[i].authorId == currentLoginUsername)
         {
             res.push_back(postMgr.replyList[i]);
         }
@@ -144,17 +134,17 @@ vector<Reply> UserManager::getMyReplies()
     return res;
 }
 
-vector<int> UserManager::getMyCollectionPostIds()
+vector<int> UserManager::getMyFavouritePostIds()
 {
     vector<int> res;
-    if (currentLoginUserId == -1)
+    if (currentLoginUsername.empty())
         return res;
 
-    for (int i = 0; i < collectionList.size(); i++)
+    for (size_t i = 0; i < favouriteList.size(); i++)
     {
-        if (collectionList[i].userId == currentLoginUserId)
+        if (favouriteList[i].userId == currentLoginUsername)
         {
-            res.push_back(collectionList[i].postId);
+            res.push_back(favouriteList[i].postId);
         }
     }
     return res;
@@ -186,17 +176,17 @@ void UserManager::printMyReplies()
     }
     for (auto& r : replies)
     {
-        cout << "replyId:" << r.replyId << "|postId:" << r.postId << "|Content:" << r.content << endl;
+        cout << "replyId:" << r.replyId << "|postId:" << r.postId << "|Content:" << r.body << endl;
     }
 }
 
-void UserManager::printMyCollections()
+void UserManager::printMyFavourites()
 {
-    auto ids = getMyCollectionPostIds();
-    cout << "\n--- My Collections ---\n";
+    auto ids = getMyFavouritePostIds();
+    cout << "\n--- My Favourites ---\n";
     if (ids.empty())
     {
-        cout << "No collections found\n";
+        cout << "No favourites found\n";
         return;
     }
     for (int pid : ids)
@@ -209,7 +199,6 @@ void UserManager::printMyCollections()
     }
 }
 
-// ==================== Persistence: fully matches member1's format ====================
 void UserManager::saveToFile(const string &filename)
 {
     ofstream fout(filename);
@@ -222,20 +211,26 @@ void UserManager::saveToFile(const string &filename)
     fout << userList.size() << "\n";
     for (auto& u : userList)
     {
-        fout << u.userId << "\n";
         writeStr(fout, u.username);
         writeStr(fout, u.password);
-        fout << (long long)u.createTime << "\n";
+        fout << (long long)u.createdAt << "\n";
+        fout << u.tags.size() << "\n";
+        for (auto& t : u.tags)
+        {
+            writeStr(fout, t);
+        }
     }
 
-    fout << collectionList.size() << "\n";
-    for (auto& c : collectionList)
+    fout << favouriteList.size() << "\n";
+    for (auto& f : favouriteList)
     {
-        fout << c.collectionId << "\n" << c.userId << "\n" << c.postId << "\n";
-        fout << (long long)c.collectTime << "\n";
+        fout << f.favouriteId << "\n";
+        writeStr(fout, f.userId);
+        fout << f.postId << "\n";
+        fout << (long long)f.savedAt << "\n";
     }
 
-    fout << nextUserId << "\n" << nextCollectionId << "\n";
+    fout << nextFavouriteId << "\n";
 
     fout.close();
     cout << "[INFO] Data saved to " << filename << "\n";
@@ -251,71 +246,76 @@ void UserManager::loadFromFile(const string &filename)
     }
 
     userList.clear();
-    collectionList.clear();
+    favouriteList.clear();
 
     size_t userCount;
     fin >> userCount;
     fin.ignore();
     for (size_t i = 0; i < userCount; i++)
     {
-        int uid;
-        fin >> uid;
-        fin.ignore();
-        string username = readStr(fin);
-        string password = readStr(fin);
+        User u;
+        u.username = readStr(fin);
+        u.password = readStr(fin);
         long long ct;
         fin >> ct;
         fin.ignore();
-
-        User u(uid, username, password);
-        u.createTime = (time_t)ct;
+        u.createdAt = (time_t)ct;
+        size_t tagCount;
+        fin >> tagCount;
+        fin.ignore();
+        for (size_t j = 0; j < tagCount; j++)
+        {
+            u.tags.push_back(readStr(fin));
+        }
         userList.push_back(u);
     }
 
-    size_t collCount;
-    fin >> collCount;
+    size_t favCount;
+    fin >> favCount;
     fin.ignore();
-    for (size_t i = 0; i < collCount; i++)
+    for (size_t i = 0; i < favCount; i++)
     {
-        int cid, uid, pid;
-        long long ct;
-        fin >> cid >> uid >> pid >> ct;
+        Favourite f;
+        fin >> f.favouriteId;
         fin.ignore();
-
-        Collection c(cid, uid, pid);
-        c.collectTime = (time_t)ct;
-        collectionList.push_back(c);
+        f.userId = readStr(fin);
+        fin >> f.postId;
+        fin.ignore();
+        long long st;
+        fin >> st;
+        fin.ignore();
+        f.savedAt = (time_t)st;
+        favouriteList.push_back(f);
     }
 
-    fin >> nextUserId >> nextCollectionId;
+    fin >> nextFavouriteId;
     fin.ignore();
 
     fin.close();
     cout << "[INFO] Data loaded from " << filename << "\n";
 }
 
-// ==================== Unit tests ====================
 void UserManager::runUnitTest()
 {
-    cout << "\n======[Unit Test Start]Member3 Module ======\n";
+    cout << "\n======[Unit Test Start] Member3 Module ======\n";
 
-    int uid1 = registerUser("testuser1", "123456");
-    if (uid1 > 0) cout << "[PASS] Register normal user success\n";
+    int r1 = registerUser("testuser1", "123456");
+    if (r1 > 0) cout << "[PASS] Register normal user success\n";
     else cout << "[FAIL] Register normal user failed\n";
 
-    int uid2 = registerUser("testuser1", "123456");
-    if (uid2 == -1) cout << "[PASS] Duplicate username rejected\n";
+    int r2 = registerUser("testuser1", "123456");
+    if (r2 == -1) cout << "[PASS] Duplicate username rejected\n";
     else cout << "[FAIL] Duplicate username not rejected\n";
 
     int loginRes = login("testuser1", "123456");
-    if (loginRes == uid1 && currentLoginUserId == uid1)
-        cout << "[PASS] Login success, userId set correctly\n";
+    if (loginRes > 0 && currentLoginUsername == "testuser1")
+        cout << "[PASS] Login success, current user set correctly\n";
     else
         cout << "[FAIL] Login failed\n";
 
     logout();
     int badLogin = login("testuser1", "wrongpass");
-    if (badLogin == -1 && currentLoginUserId == -1)
+    if (badLogin == -1 && currentLoginUsername.empty())
         cout << "[PASS] Wrong password login rejected\n";
     else
         cout << "[FAIL] Wrong password login not rejected\n";

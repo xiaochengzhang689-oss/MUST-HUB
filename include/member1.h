@@ -6,44 +6,9 @@
 #include <string>
 #include <ctime>
 #include <fstream>
+#include "include/common.h"
 
 using namespace std;
-
-struct Board 
-{
-    int boardId;
-    string boardName;
-    Board(int bid, string name):boardId(bid),boardName(name){}
-};
-
-struct Reply 
-{
-    int replyId;
-    int postId;
-    int authorUserId;
-    string content;
-    time_t createTime;
-    Reply(int rid, int pid, int uid, string c):replyId(rid),postId(pid),authorUserId(uid),content(c),createTime(time(nullptr)){}
-};
-
-struct Post
-{
-    int postId;
-    int boardId;
-    int authorUserId;
-    string title;
-    string content;
-    time_t createTime;
-    time_t lastReplyTime;
-    bool isDowngraded;
-
-    Post(int pid, int bid, int uid, string t, string c)
-        :postId(pid),boardId(bid),authorUserId(uid),title(t),content(c),isDowngraded(false)
-    {
-        createTime = time(nullptr);
-        lastReplyTime = createTime;
-    }
-};
 
 class PostReplyManager
 {
@@ -63,9 +28,9 @@ public:
 
     void refreshDowngradeAllPosts();
 
-    int createPost(int boardId, int authorUid, string title, string content);
+    int createPost(int boardId, string authorId, string title, string body);
 
-    int createReply(int postId, int authorUid, string replyContent);
+    int createReply(int postId, string authorId, string body);
 
     vector<Post> getBoardVisiblePosts(int boardId);
 

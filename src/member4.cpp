@@ -3,6 +3,7 @@
 #include <sstream>
 #include <algorithm>
 #include <cstdio>
+#include <ctime>
 
 using namespace std;
 
@@ -89,6 +90,14 @@ static bool parsePositiveInt(const string& s, int& result) {
     if (t.empty() || t.size() > 9) return false;
     for (char c : t) if (c < '0' || c > '9') return false;
     result = stoi(t);
+    return true;
+}
+
+static bool parseLongLong(const string& s, long long& result) {
+    string t = trim(s);
+    if (t.empty() || t.size() > 19) return false;
+    for (char c : t) if (c < '0' || c > '9') return false;
+    try { result = stoll(t); } catch (...) { return false; }
     return true;
 }
 
@@ -188,14 +197,19 @@ string SensitiveWordFilter::mask(const string& text) const {
     return output;
 }
 
-ReportManager::ReportManager(int threshold) : threshold(threshold) {}
+ReportManager::ReportManager(int threshold) : threshold(threshold), nextReportId(1) {}
 
-ReportStatus ReportManager::report(int postId, const string& userId, const string& reason) {
-    string uid = trim(userId);
-    if (postId <= 0 || uid.empty()) return ReportStatus::INVALID;
-    if (reporters[postId].count(uid)) return ReportStatus::DUPLICATE;
-    reporters[postId].insert(uid);
-    records.push_back({ postId, uid, reason });
+ReportStatus ReportManager::report(int postId, const string& reporterId) {
+    string rid = trim(reporterId);
+    if (postId <= 0 || rid.empty()) return ReportStatus::INVALID;
+    if (reporters[postId].count(rid)) return ReportStatus::DUPLICATE;
+    reporters[postId].insert(rid);
+    Report r;
+    r.reportId = nextReportId++;
+    r.postId = postId;
+    r.reporterId = rid;
+    r.createdAt = time(nullptr);
+    records.push_back(r);
     return ReportStatus::SUCCESS;
 }
 
@@ -215,7 +229,7 @@ vector<int> ReportManager::getMarkedPosts() const {
     return r;
 }
 
-const vector<ReportRecord>& ReportManager::getAllRecords() const {
+const vector<Report>& ReportManager::getAllRecords() const {
     return records;
 }
 
@@ -223,7 +237,7 @@ bool ReportManager::saveToFile(const string& path) const {
     ofstream out(path, ios::binary);
     if (!out) return false;
     for (const auto& r : records)
-        out << r.postId << ',' << csvEscape(r.userId) << ',' << csvEscape(r.reason) << '\n';
+        out << r.reportId << ',' << r.postId << ',' << csvEscape(r.reporterId) << ',' << (long long)r.createdAt << '\n';
     return static_cast<bool>(out);
 }
 
@@ -233,11 +247,21 @@ bool ReportManager::loadFromFile(const string& path) {
     stringstream ss;
     ss << in.rdbuf();
     for (const auto& row : parseCSV(ss.str())) {
-        int id;
-        if (row.size() < 2 || !parsePositiveInt(row[0], id)) continue;
-        string reason;
-        for (size_t k = 2; k < row.size(); ++k) { if (k > 2) reason += ','; reason += row[k]; }
-        report(id, row[1], reason);
+        int reportId, postId;
+        long long createdAt;
+        if (row.size() < 4 || !parsePositiveInt(row[0], reportId)) continue;
+        if (!parsePositiveInt(row[1], postId)) continue;
+        if (postId <= 0 || row[2].empty()) continue;
+        if (!parseLongLong(row[3], createdAt)) continue;
+        Report r;
+        r.reportId = reportId;
+        r.postId = postId;
+        r.reporterId = row[2];
+        r.createdAt = (time_t)createdAt;
+        if (reporters[postId].count(r.reporterId)) continue;
+        reporters[postId].insert(r.reporterId);
+        records.push_back(r);
+        if (reportId >= nextReportId) nextReportId = reportId + 1;
     }
     return true;
 }
@@ -257,8 +281,8 @@ CheckResult ContentSecurity::checkReply(const string& content) const {
     return checkInternal(content);
 }
 
-ReportStatus ContentSecurity::reportPost(int postId, const string& userId, const string& reason) {
-    return reporter.report(postId, userId, reason);
+ReportStatus ContentSecurity::reportPost(int postId, const string& reporterId) {
+    return reporter.report(postId, reporterId);
 }
 
 bool ContentSecurity::isPostMarked(int postId) const {
@@ -369,16 +393,15 @@ static void testMask() {
 
 static void testReport() {
     ReportManager m(3);
-    recordTest("report/first report", "post1 a", "SUCCESS", statusStr(m.report(1, "a", "x")));
-    recordTest("report/duplicate", "post1 a again", "DUPLICATE", statusStr(m.report(1, "a", "x")));
-    recordTest("report/trim username", "post1 ' a '", "DUPLICATE", statusStr(m.report(1, " a ", "x")));
-    recordTest("report/id zero", "post0", "INVALID", statusStr(m.report(0, "a", "x")));
-    recordTest("report/id negative", "post-5", "INVALID", statusStr(m.report(-5, "a", "x")));
-    recordTest("report/empty user", "post1 ''", "INVALID", statusStr(m.report(1, "", "x")));
-    recordTest("report/blank user", "post1 '   '", "INVALID", statusStr(m.report(1, "   ", "x")));
-    recordTest("report/empty reason ok", "post1 d empty", "SUCCESS", statusStr(m.report(1, "d", "")));
+    recordTest("report/first report", "post1 a", "SUCCESS", statusStr(m.report(1, "a")));
+    recordTest("report/duplicate", "post1 a again", "DUPLICATE", statusStr(m.report(1, "a")));
+    recordTest("report/trim username", "post1 ' a '", "DUPLICATE", statusStr(m.report(1, " a ")));
+    recordTest("report/id zero", "post0", "INVALID", statusStr(m.report(0, "a")));
+    recordTest("report/id negative", "post-5", "INVALID", statusStr(m.report(-5, "a")));
+    recordTest("report/empty user", "post1 ''", "INVALID", statusStr(m.report(1, "")));
+    recordTest("report/blank user", "post1 '   '", "INVALID", statusStr(m.report(1, "   ")));
     recordTest("report/below threshold", "post1 count=2", "NO", yesNo(m.isMarked(1)));
-    m.report(1, "b", "x");
+    m.report(1, "b");
     recordTest("report/reach threshold", "post1 count=3", "YES", yesNo(m.isMarked(1)));
     recordTest("report/count", "post1", "3", to_string(m.getReportCount(1)));
     recordTest("report/other post unaffected", "post2", "NO", yesNo(m.isMarked(2)));
@@ -390,38 +413,39 @@ static void testCSV() {
     const string fn = "_test_report.csv";
     {
         ReportManager m(3);
-        m.report(7, "u,1", "reason,with\"quotes\"\nsecond line");
-        m.report(7, "bob", "normal reason");
-        m.report(8, "a b", "");
-        m.report(9, "cn user", "has comma, cn and ,en");
+        m.report(7, "u,1");
+        m.report(7, "bob");
+        m.report(8, "a b");
+        m.report(9, "cn user");
         recordTest("CSV/save", fn, "SUCCESS", m.saveToFile(fn) ? "SUCCESS" : "FAIL");
         ReportManager n(3);
         recordTest("CSV/load", fn, "SUCCESS", n.loadFromFile(fn) ? "SUCCESS" : "FAIL");
         recordTest("CSV/record count", "4", "4", to_string(n.getAllRecords().size()));
         bool same = n.getAllRecords().size() == m.getAllRecords().size();
         for (size_t i = 0; same && i < m.getAllRecords().size(); ++i) {
-            const auto& a = m.getAllRecords()[i], & b = n.getAllRecords()[i];
-            same = a.postId == b.postId && a.userId == b.userId && a.reason == b.reason;
+            const auto& a = m.getAllRecords()[i];
+            const auto& b = n.getAllRecords()[i];
+            same = a.reportId == b.reportId && a.postId == b.postId && a.reporterId == b.reporterId && a.createdAt == b.createdAt;
         }
         recordTest("CSV/roundtrip special chars", "4", "CONSISTENT", same ? "CONSISTENT" : "INCONSISTENT");
-        recordTest("CSV/duplicate rule after load", "post7 bob", "DUPLICATE", statusStr(n.report(7, "bob", "")));
+        recordTest("CSV/duplicate rule after load", "post7 bob", "DUPLICATE", statusStr(n.report(7, "bob")));
     }
     {
-        ofstream(fn, ios::binary) << "101,alice,ad,violation\r\n101,bob,x\r\n";
+        ofstream(fn, ios::binary) << "1,101,alice,1690000000\r\n2,101,bob,1690000000\r\n";
         ReportManager n(3);
         n.loadFromFile(fn);
-        recordTest("CSV/old format count", "old 2 rows", "2", to_string(n.getAllRecords().size()));
-        recordTest("CSV/old format reason comma", "old format", "ad,violation",
-                   n.getAllRecords().empty() ? "" : n.getAllRecords()[0].reason);
+        recordTest("CSV/two rows load", "two rows", "2", to_string(n.getAllRecords().size()));
+        recordTest("CSV/reporter kept", "alice", "alice", n.getAllRecords().empty() ? "" : n.getAllRecords()[0].reporterId);
+        recordTest("CSV/report id kept", "1", "1", n.getAllRecords().empty() ? "" : to_string(n.getAllRecords()[0].reportId));
     }
     {
-        ofstream(fn, ios::binary) << "abc,u,r\n\n5,,x\n-1,u,r\n12abc,u,r\n0,u,r\n7\n";
+        ofstream(fn, ios::binary) << "abc,u,x,y\n\n5,,1,2\n-1,u,1,2\n12abc,u,1,2\n1,0,u,2\n7\n";
         ReportManager n(3);
         recordTest("CSV/dirty data no crash", "garbage", "SUCCESS", n.loadFromFile(fn) ? "SUCCESS" : "FAIL");
-        recordTest("CSV/dirty data all skipped", "6 invalid", "0", to_string(n.getAllRecords().size()));
+        recordTest("CSV/dirty data all skipped", "invalid", "0", to_string(n.getAllRecords().size()));
     }
     {
-        ofstream(fn, ios::binary) << "\xEF\xBB\xBF" << "3,\"u\",\"with BOM\"\n";
+        ofstream(fn, ios::binary) << "\xEF\xBB\xBF" << "1,3,\"u\",1690000000\n";
         ReportManager n(3);
         n.loadFromFile(fn);
         recordTest("CSV/BOM file", "BOM", "1", to_string(n.getAllRecords().size()));
@@ -448,8 +472,8 @@ static void testInterface() {
     recordTest("iface/empty reply", "''", "FAIL", boolStr(g.checkReply("").allowed));
     recordTest("iface/matched word return", "cheat", "cheat",
                g.checkReply("someone cheat").matchedWords.empty() ? "" : g.checkReply("someone cheat").matchedWords[0]);
-    g.reportPost(5, "a", "x");
-    g.reportPost(5, "b", "x");
+    g.reportPost(5, "a");
+    g.reportPost(5, "b");
     recordTest("iface/post marked after reports", "post5", "YES", yesNo(g.isPostMarked(5)));
     recordTest("iface/not reported not marked", "post6", "NO", yesNo(g.isPostMarked(6)));
 }

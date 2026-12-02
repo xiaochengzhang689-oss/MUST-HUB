@@ -1,6 +1,5 @@
 #include "member2.h"
 #include "member1.h"
-// #include "whc.h"//Modify later once whc.h is available
 
 #include <algorithm>
 #include <cmath>
@@ -9,9 +8,9 @@
 
 using namespace std;
 
-bool PopularityModule::isValidUser(int userId) const
+bool PopularityModule::isValidUser(const string &userId) const
 {
-    return userId != -1;
+    return !userId.empty();
 }
 
 bool PopularityModule::isPostExist(int postId) const
@@ -45,7 +44,7 @@ bool PopularityModule::isReplyExist(
 }
 
 VoteSummary PopularityModule::countVotes(
-    const map<int, map<int, int>> &voteRecords,
+    const map<int, map<string, int>> &voteRecords,
     int targetId
 ) const
 {
@@ -143,14 +142,14 @@ HotPostResult PopularityModule::makeResult(
             voteSummary.likes,
             voteSummary.dislikes,
             replyCount,
-            post.lastReplyTime
+            post.lastActivityAt
         );
 
     HotPostResult result;
 
     result.postId = post.postId;
     result.boardId = post.boardId;
-    result.authorUserId = post.authorUserId;
+    result.authorId = post.authorId;
     result.title = post.title;
 
     result.likes = voteSummary.likes;
@@ -158,8 +157,8 @@ HotPostResult PopularityModule::makeResult(
     result.replyCount = replyCount;
 
     result.hotScore = hotScore;
-    result.isDowngraded = post.isDowngraded;
-    result.lastReplyTime = post.lastReplyTime;
+    result.status = post.status;
+    result.lastActivityAt = post.lastActivityAt;
 
     return result;
 }
@@ -173,7 +172,7 @@ PopularityModule::PopularityModule(
 
 int PopularityModule::votePost(
     int postId,
-    int userId,
+    const string &userId,
     VoteType voteType
 )
 {
@@ -215,7 +214,6 @@ int PopularityModule::votePost(
         }
     }
 
-    // Clicking the same vote again cancels the vote.
     if(oldVote == newVote)
     {
         postVoteRecords[postId].erase(userId);
@@ -224,7 +222,6 @@ int PopularityModule::votePost(
         return 0;
     }
 
-    // Add a new vote or change the existing vote.
     postVoteRecords[postId][userId] = newVote;
 
     if(newVote == UP_VOTE)
@@ -242,7 +239,7 @@ int PopularityModule::votePost(
 int PopularityModule::voteReply(
     int postId,
     int replyId,
-    int userId,
+    const string &userId,
     VoteType voteType
 )
 {
@@ -290,7 +287,6 @@ int PopularityModule::voteReply(
         }
     }
 
-    // Clicking the same vote again cancels the vote.
     if(oldVote == newVote)
     {
         replyVoteRecords[replyId].erase(userId);
@@ -299,7 +295,6 @@ int PopularityModule::voteReply(
         return 0;
     }
 
-    // Add a new vote or change the existing vote.
     replyVoteRecords[replyId][userId] = newVote;
 
     if(newVote == UP_VOTE)
@@ -358,7 +353,7 @@ double PopularityModule::calculatePostScore(
         voteSummary.likes,
         voteSummary.dislikes,
         replyCount,
-        post->lastReplyTime
+        post->lastActivityAt
     );
 }
 
@@ -384,8 +379,7 @@ vector<HotPostResult> PopularityModule::getHotPosts(
             continue;
         }
 
-        // Downgraded posts are excluded from hot ranking.
-        if(post.isDowngraded)
+        if(post.status == PostStatus::DOWNGRADED)
         {
             continue;
         }
@@ -393,7 +387,6 @@ vector<HotPostResult> PopularityModule::getHotPosts(
         HotPostResult item =
             makeResult(post);
 
-        // Posts with non-positive scores are excluded.
         if(item.hotScore <= 0)
         {
             continue;
@@ -413,9 +406,9 @@ vector<HotPostResult> PopularityModule::getHotPosts(
                 return a.hotScore > b.hotScore;
             }
 
-            if(a.lastReplyTime != b.lastReplyTime)
+            if(a.lastActivityAt != b.lastActivityAt)
             {
-                return a.lastReplyTime > b.lastReplyTime;
+                return a.lastActivityAt > b.lastActivityAt;
             }
 
             return a.postId < b.postId;
@@ -452,8 +445,7 @@ vector<HotPostResult> PopularityModule::getLatestPosts(
             continue;
         }
 
-        // The latest-post page only shows visible posts.
-        if(post.isDowngraded)
+        if(post.status == PostStatus::DOWNGRADED)
         {
             continue;
         }
@@ -467,9 +459,9 @@ vector<HotPostResult> PopularityModule::getLatestPosts(
         [](const HotPostResult &a,
            const HotPostResult &b)
         {
-            if(a.lastReplyTime != b.lastReplyTime)
+            if(a.lastActivityAt != b.lastActivityAt)
             {
-                return a.lastReplyTime > b.lastReplyTime;
+                return a.lastActivityAt > b.lastActivityAt;
             }
 
             return a.postId < b.postId;
@@ -588,17 +580,17 @@ void PopularityModule::printPostPopularity(
     cout << "Hot Score: " << score << "\n";
 
     cout << "Downgraded: "
-         << (post->isDowngraded ? "Yes" : "No")
+         << (post->status == PostStatus::DOWNGRADED ? "Yes" : "No")
          << "\n";
 }
 
-const map<int, map<int, int>> &
+const map<int, map<string, int>> &
 PopularityModule::getPostVoteRecords() const
 {
     return postVoteRecords;
 }
 
-const map<int, map<int, int>> &
+const map<int, map<string, int>> &
 PopularityModule::getReplyVoteRecords() const
 {
     return replyVoteRecords;
@@ -606,7 +598,7 @@ PopularityModule::getReplyVoteRecords() const
 
 void PopularityModule::loadPostVote(
     int postId,
-    int userId,
+    const string &userId,
     int vote
 )
 {
@@ -619,7 +611,7 @@ void PopularityModule::loadPostVote(
 
 void PopularityModule::loadReplyVote(
     int replyId,
-    int userId,
+    const string &userId,
     int vote
 )
 {

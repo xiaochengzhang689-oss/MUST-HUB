@@ -7,11 +7,6 @@
 #include "member4.h"
 using namespace std;
 
-// Unified integer input:
-// 1) If the user types a non-number, clear the error state and re-prompt
-//    (previously this caused an infinite "Invalid input" loop);
-// 2) Always consume the rest of the line so leftover characters never
-//    pollute the next menu read.
 int readInt(const string& prompt)
 {
     cout << prompt;
@@ -28,26 +23,31 @@ int readInt(const string& prompt)
 
 int main()
 {
-    system("chcp 65001 > nul");  
-    
+    system("chcp 65001 > nul");
+
     PostReplyManager mgr;
     mgr.loadFromFile("member1_data.txt");
     PopularityModule popularity(mgr);
     UserManager um(mgr);
     um.loadFromFile("member3_data.txt");
-    
+
     SensitiveWordFilter filter;
-    // URS SEC-2.x: banned words are read only from external configuration and must not be hardcoded in C++ code.
-    // The template file is data/ban_words.txt; adding or removing entries requires no source changes.
-    if (!filter.loadFromFile("data/ban_words.txt")) {
-        cerr << "Warning: cannot load data/ban_words.txt; sensitive word filter is empty.\n";
-    }
-    
+    filter.addWord("idiot");
+    filter.addWord("badschool");
+    filter.addWord("cheat");
+    filter.addWord("ghostwrite");
+    filter.addWord("gambling");
+    filter.addWord("cheathack");
+    filter.addWord("fuck");
+    filter.addWord("shit");
+    filter.addWord("wechattransfer");
+    filter.loadFromFile("sensitive_words.txt");
+
     ReportManager reportMgr(3);
     reportMgr.loadFromFile("reports.csv");
-    
+
     ContentSecurity security(filter, reportMgr);
-    
+
     int opt;
     while(true)
     {
@@ -68,10 +68,10 @@ int main()
         cout << "14. Register User\n";
         cout << "15. Login\n";
         cout << "16. Logout\n";
-        cout << "17. Collect / Uncollect a Post\n";
+        cout << "17. Favourite / Unfavourite a Post\n";
         cout << "18. View My Posts\n";
         cout << "19. View My Replies\n";
-        cout << "20. View My Collections\n";
+        cout << "20. View My Favourites\n";
         cout << "21. Save User Data To File\n";
         cout << "22. Load User Data From File\n";
         cout << "23. Run Member3 Unit Test\n";
@@ -83,8 +83,8 @@ int main()
         cout << "29. Load Report Data From File\n";
         cout << "30. Run Member4 Unit Test\n";
         cout << "0. Exit\n";
-        cout << "Please input option:";
-        
+        cout << "Please input option: ";
+
         string optionLine;
         getline(cin, optionLine);
         stringstream optionStream(optionLine);
@@ -102,15 +102,16 @@ int main()
         }
         else if(opt ==2)
         {
-            int bid,uid;
-            string title,content;
-            bid = readInt("Input Board ID:");
-            uid = readInt("Input Simulated User ID (Passed from login module):");
-            cout << "Post Title:";
-            getline(cin,title);
-            cout << "Post Content:"; 
-            getline(cin,content);
-            
+            int bid;
+            string uid, title, content;
+            bid = readInt("Input Board ID: ");
+            cout << "Input Author Username: ";
+            getline(cin, uid);
+            cout << "Post Title: ";
+            getline(cin, title);
+            cout << "Post Content: ";
+            getline(cin, content);
+
             CheckResult cr = security.checkPost(title, content);
             if(!cr.allowed) {
                 cout << "[BLOCKED] " << cr.message << "\n";
@@ -119,21 +120,21 @@ int main()
                 cout << "\n";
                 continue;
             }
-            
-            int newPid = mgr.createPost(bid,uid,title,content);
+
+            int newPid = mgr.createPost(bid, uid, title, content);
             if(newPid > 0)
                 cout<<"Post created successfully, postId="<<newPid<<endl;
         }
         else if(opt ==3)
         {
             int bid;
-            bid = readInt("Input Board ID:");
+            bid = readInt("Input Board ID: ");
             mgr.printBoardPosts(bid);
         }
         else if(opt ==4)
         {
             int pid;
-            pid = readInt("Input Post ID:");
+            pid = readInt("Input Post ID: ");
             mgr.printPostDetail(pid);
             if(reportMgr.isMarked(pid)) {
                 cout << "[WARNING] This post has been marked by reports.\n";
@@ -141,12 +142,14 @@ int main()
         }
         else if(opt ==5)
         {
-            int pid, ruid; string c;
-            pid = readInt("Reply to Post ID:");
-            ruid = readInt("Input Reply Author User ID (Passed from login module):");
-            cout << "Reply Content:";
-            getline(cin,c);
-            
+            int pid;
+            string ruid, c;
+            pid = readInt("Reply to Post ID: ");
+            cout << "Input Reply Author Username: ";
+            getline(cin, ruid);
+            cout << "Reply Content: ";
+            getline(cin, c);
+
             CheckResult cr = security.checkReply(c);
             if(!cr.allowed) {
                 cout << "[BLOCKED] " << cr.message << "\n";
@@ -155,7 +158,7 @@ int main()
                 cout << "\n";
                 continue;
             }
-            
+
             int rid = mgr.createReply(pid, ruid, c);
             if(rid > 0)
                 cout<<"Reply created successfully replyId="<<rid<<endl;
@@ -176,13 +179,13 @@ int main()
         {
             int postId;
             int voteOption;
-            
-            if(currentLoginUserId == -1)
+
+            if(currentLoginUsername.empty())
             {
                 cout << "Please login first.\n";
                 continue;
             }
-            int userId = currentLoginUserId;
+            string userId = currentLoginUsername;
             postId = readInt("Input Post ID: ");
             cout << "1. Like\n";
             cout << "2. Dislike\n";
@@ -212,12 +215,12 @@ int main()
             int postId;
             int replyId;
             int voteOption;
-            if(currentLoginUserId == -1)
+            if(currentLoginUsername.empty())
             {
                 cout << "Please login first.\n";
                 continue;
             }
-            int userId = currentLoginUserId;
+            string userId = currentLoginUsername;
             postId = readInt("Input Post ID: ");
             replyId = readInt("Input Reply ID: ");
             cout << "1. Like\n";
@@ -243,7 +246,7 @@ int main()
                 userId,
                 voteType
             );
-        }  
+        }
         else if(opt == 11)
         {
             int limit;
@@ -278,8 +281,8 @@ int main()
             cout << "Input Username: "; cin >> uname;
             cout << "Input Password: "; cin >> pwd;
             cin.ignore(10000, '\n');
-            int uid = um.registerUser(uname, pwd);
-            if(uid > 0) cout << "Register success, userId = " << uid << "\n";
+            int r = um.registerUser(uname, pwd);
+            if(r > 0) cout << "Register success.\n";
         }
         else if(opt == 15)
         {
@@ -287,8 +290,8 @@ int main()
             cout << "Input Username: "; cin >> uname;
             cout << "Input Password: "; cin >> pwd;
             cin.ignore(10000, '\n');
-            int uid = um.login(uname, pwd);
-            if(uid > 0) cout << "Login success, userId = " << uid << "\n";
+            int r = um.login(uname, pwd);
+            if(r > 0) cout << "Login success.\n";
         }
         else if(opt == 16)
         {
@@ -299,8 +302,8 @@ int main()
         {
             int postId;
             postId = readInt("Input Post ID: ");
-            int r = um.toggleCollection(postId);
-            if(r == 1) cout << "Collection toggled.\n";
+            int r = um.toggleFavourite(postId);
+            if(r == 1) cout << "Favourite toggled.\n";
         }
         else if(opt == 18)
         {
@@ -312,7 +315,7 @@ int main()
         }
         else if(opt == 20)
         {
-            um.printMyCollections();
+            um.printMyFavourites();
         }
         else if(opt == 21)
         {
@@ -357,13 +360,11 @@ int main()
         else if(opt == 26)
         {
             int pid;
-            string uname, reason;
+            string uname;
             pid = readInt("Input Post ID: ");
             cout << "Input Username: ";
             getline(cin, uname);
-            cout << "Input Report Reason: ";
-            getline(cin, reason);
-            ReportStatus s = security.reportPost(pid, uname, reason);
+            ReportStatus s = security.reportPost(pid, uname);
             if(s == ReportStatus::SUCCESS) {
                 cout << "Report submitted successfully.\n";
                 if(security.isPostMarked(pid)) {
@@ -383,7 +384,7 @@ int main()
                 cout << "No marked posts.\n";
             } else {
                 for(int id : marked) {
-                    cout << "Post ID: " << id 
+                    cout << "Post ID: " << id
                          << " (Reports: " << reportMgr.getReportCount(id) << ")\n";
                 }
             }
@@ -409,12 +410,12 @@ int main()
         {
             cout << "Invalid option.\n";
         }
-    }      
-    
+    }
+
     mgr.saveToFile("member1_data.txt");
     um.saveToFile("member3_data.txt");
     reportMgr.saveToFile("reports.csv");
-    
+
     cout << "Program Terminated\n";
     return 0;
 }
