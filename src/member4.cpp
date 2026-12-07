@@ -1,4 +1,6 @@
 #include "member4.h"
+#include "member1.h"
+#include "member3.h"
 #include <fstream>
 #include <sstream>
 #include <algorithm>
@@ -266,8 +268,8 @@ bool ReportManager::loadFromFile(const string& path) {
     return true;
 }
 
-ContentSecurity::ContentSecurity(SensitiveWordFilter& f, ReportManager& r)
-    : filter(f), reporter(r) {}
+ContentSecurity::ContentSecurity(SensitiveWordFilter& f, ReportManager& r, PostReplyManager* pm)
+    : filter(f), reporter(r), postMgr(pm) {}
 
 CheckResult ContentSecurity::checkPost(const string& title, const string& content) const {
     if (isBlank(title) || isBlank(content))
@@ -282,7 +284,24 @@ CheckResult ContentSecurity::checkReply(const string& content) const {
 }
 
 ReportStatus ContentSecurity::reportPost(int postId, const string& reporterId) {
-    return reporter.report(postId, reporterId);
+    ReportStatus result = reporter.report(postId, reporterId);
+    if (result == ReportStatus::SUCCESS && postMgr != nullptr && reporter.isMarked(postId)) {
+        Post* post = postMgr->getPostById(postId);
+        if (post != nullptr) postMgr->flagPost(*post);
+    }
+    return result;
+}
+
+ReportStatus ContentSecurity::reportPostAsCurrentUser(int postId) {
+    if (!isUserLoggedIn()) {
+        cout << "[ERROR] Please login first.\n";
+        return ReportStatus::INVALID;
+    }
+    if (postMgr != nullptr && postMgr->getPostById(postId) == nullptr) {
+        cout << "[ERROR] Post does not exist.\n";
+        return ReportStatus::INVALID;
+    }
+    return reportPost(postId, getCurrentUsername());
 }
 
 bool ContentSecurity::isPostMarked(int postId) const {
@@ -339,24 +358,24 @@ static void testFilter() {
         {"halfwidth dot", "che.at", true},
         {"cn comma", "che,at", true},
         {"cn period", "che.at", true},
-        {"fullwidth space", "che　at", true},
+        {"fullwidth space", "che\xE3\x80\x80" "at", true},
         {"tab", "che\tat", true},
         {"newline", "che\nat", true},
         {"cn quotes", "che\"at\"", true},
-        {"ellipsis", "che…at", true},
-        {"interval dot", "che·at", true},
-        {"emoji separator", "che😀at", true},
-        {"zero width space", "che​at", true},
+        {"ellipsis", "che\xE2\x80\xA6" "at", true},
+        {"interval dot", "che\xC2\xB7" "at", true},
+        {"emoji separator", "che\xF0\x9F\x98\x80" "at", true},
+        {"zero width space", "che\xE2\x80\x8B" "at", true},
         {"upper case with dots", "F.U.C.K", true},
         {"spaced english", "f u c k", true},
-        {"fullwidth english", "ＦＵＣＫ", true},
+        {"fullwidth english", "\xEF\xBC\xA6\xEF\xBC\xB5\xEF\xBC\xA3\xEF\xBC\xAB", true},
         {"phrase with space", "bad school", true},
         {"reverse order", "atch", false},
         {"similar but different", "factory exam", false},
         {"empty string", "", false},
         {"only whitespace", "   ", false},
         {"only punctuation", ",.?!...", false},
-        {"invalid utf8 with word", "\xFFcheat", true},
+        {"invalid utf8 with word", "\xFF" "cheat", true},
         {"invalid utf8 no word", "\xFFhello", false},
         {"long text match at end", "this is a long normal text for testing, last says idiot", true},
         {"multiple words", "cheat fuck", true},
@@ -373,21 +392,21 @@ static void testMask() {
     for (auto w : { "cheat", "fuck", "badschool", "school" }) f.addWord(w);
     struct Case { string input, expected; };
     vector<Case> cases = {
-        {"no cheat", "no**"},
+        {"no cheat", "no *****"},
         {"F.u.c.k", "*******"},
-        {"che,at", "***"},
-        {"che at hello", "*** hello"},
+        {"che,at", "******"},
+        {"che at hello", "****** hello"},
         {"hello", "hello"},
         {"", ""},
-        {"cheatcheat", "****"},
-        {"badschool", "****"},
-        {"ＦＵＣＫ", "****"},
-        {"acheatbcheatc", "a**b**c"},
-        {"\xFFcheat", "\xFF**"},
+        {"cheatcheat", "**********"},
+        {"badschool", "*********"},
+        {"\xEF\xBC\xA6\xEF\xBC\xB5\xEF\xBC\xA3\xEF\xBC\xAB", "****"},
+        {"acheatbcheatc", "a*****b*****c"},
+        {"\xFF" "cheat", "\xFF" "*****"},
     };
     for (auto& x : cases)
         recordTest("mask", x.input, x.expected, f.mask(x.input));
-    for (string s : {"F.u.c.k", "che,at", "ＦＵＣＫ", "che😀at", "bad school", "xxche.atyy"})
+    for (string s : {"F.u.c.k", "che,at", "\xEF\xBC\xA6\xEF\xBC\xB5\xEF\xBC\xA3\xEF\xBC\xAB", "che\xF0\x9F\x98\x80" "at", "bad school", "xxche.atyy"})
         recordTest("mask/consistency", s, "PASS", boolStr(f.isClean(f.mask(s))));
 }
 
@@ -400,8 +419,10 @@ static void testReport() {
     recordTest("report/id negative", "post-5", "INVALID", statusStr(m.report(-5, "a")));
     recordTest("report/empty user", "post1 ''", "INVALID", statusStr(m.report(1, "")));
     recordTest("report/blank user", "post1 '   '", "INVALID", statusStr(m.report(1, "   ")));
-    recordTest("report/below threshold", "post1 count=2", "NO", yesNo(m.isMarked(1)));
+    recordTest("report/below threshold", "post1 count=1", "NO", yesNo(m.isMarked(1)));
     m.report(1, "b");
+    recordTest("report/near threshold", "post1 count=2", "NO", yesNo(m.isMarked(1)));
+    m.report(1, "c");
     recordTest("report/reach threshold", "post1 count=3", "YES", yesNo(m.isMarked(1)));
     recordTest("report/count", "post1", "3", to_string(m.getReportCount(1)));
     recordTest("report/other post unaffected", "post2", "NO", yesNo(m.isMarked(2)));

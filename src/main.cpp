@@ -13,6 +13,11 @@ int readInt(const string& prompt)
     int v;
     while(!(cin >> v))
     {
+        if(cin.eof())
+        {
+            cin.clear();
+            return -1;
+        }
         cin.clear();
         cin.ignore(10000, '\n');
         cout << "Invalid number, please re-enter: ";
@@ -46,12 +51,17 @@ int main()
     ReportManager reportMgr(3);
     reportMgr.loadFromFile("reports.csv");
 
-    ContentSecurity security(filter, reportMgr);
+    ContentSecurity security(filter, reportMgr, &mgr);
 
     int opt;
     while(true)
     {
         cout << "\n=====[Main Menu | Integrated System]=====\n";
+        if(isUserLoggedIn())
+            cout << "Login status: " << getCurrentUsername() << "\n";
+        else
+            cout << "Login status: not logged in\n";
+        cout << "----------------------------------------\n";
         cout << "1. View Board List\n";
         cout << "2. Create Post\n";
         cout << "3. View Visible Posts In Board\n";
@@ -82,11 +92,17 @@ int main()
         cout << "28. Save Report Data To File\n";
         cout << "29. Load Report Data From File\n";
         cout << "30. Run Member4 Unit Test\n";
+        cout << "31. My Profile\n";
+        cout << "32. Add My Tag\n";
         cout << "0. Exit\n";
         cout << "Please input option: ";
 
         string optionLine;
-        getline(cin, optionLine);
+        if(!getline(cin, optionLine))
+        {
+            cout << "\nInput closed, exiting.\n";
+            break;
+        }
         stringstream optionStream(optionLine);
         char extra;
         if(!(optionStream >> opt) ||
@@ -104,9 +120,13 @@ int main()
         {
             int bid;
             string uid, title, content;
+            if(!isUserLoggedIn())
+            {
+                cout << "Please login first.\n";
+                continue;
+            }
+            uid = getCurrentUsername();
             bid = readInt("Input Board ID: ");
-            cout << "Input Author Username: ";
-            getline(cin, uid);
             cout << "Post Title: ";
             getline(cin, title);
             cout << "Post Content: ";
@@ -115,9 +135,11 @@ int main()
             CheckResult cr = security.checkPost(title, content);
             if(!cr.allowed) {
                 cout << "[BLOCKED] " << cr.message << "\n";
-                cout << "Matched words: ";
-                for(auto& w : cr.matchedWords) cout << w << " ";
-                cout << "\n";
+                if(!cr.matchedWords.empty()) {
+                    cout << "Matched words: ";
+                    for(auto& w : cr.matchedWords) cout << w << " ";
+                    cout << "\n";
+                }
                 continue;
             }
 
@@ -144,18 +166,24 @@ int main()
         {
             int pid;
             string ruid, c;
+            if(!isUserLoggedIn())
+            {
+                cout << "Please login first.\n";
+                continue;
+            }
+            ruid = getCurrentUsername();
             pid = readInt("Reply to Post ID: ");
-            cout << "Input Reply Author Username: ";
-            getline(cin, ruid);
             cout << "Reply Content: ";
             getline(cin, c);
 
             CheckResult cr = security.checkReply(c);
             if(!cr.allowed) {
                 cout << "[BLOCKED] " << cr.message << "\n";
-                cout << "Matched words: ";
-                for(auto& w : cr.matchedWords) cout << w << " ";
-                cout << "\n";
+                if(!cr.matchedWords.empty()) {
+                    cout << "Matched words: ";
+                    for(auto& w : cr.matchedWords) cout << w << " ";
+                    cout << "\n";
+                }
                 continue;
             }
 
@@ -180,12 +208,12 @@ int main()
             int postId;
             int voteOption;
 
-            if(currentLoginUsername.empty())
+            if(!isUserLoggedIn())
             {
                 cout << "Please login first.\n";
                 continue;
             }
-            string userId = currentLoginUsername;
+            string userId = getCurrentUsername();
             postId = readInt("Input Post ID: ");
             cout << "1. Like\n";
             cout << "2. Dislike\n";
@@ -215,12 +243,12 @@ int main()
             int postId;
             int replyId;
             int voteOption;
-            if(currentLoginUsername.empty())
+            if(!isUserLoggedIn())
             {
                 cout << "Please login first.\n";
                 continue;
             }
-            string userId = currentLoginUsername;
+            string userId = getCurrentUsername();
             postId = readInt("Input Post ID: ");
             replyId = readInt("Input Reply ID: ");
             cout << "1. Like\n";
@@ -291,19 +319,17 @@ int main()
             cout << "Input Password: "; cin >> pwd;
             cin.ignore(10000, '\n');
             int r = um.login(uname, pwd);
-            if(r > 0) cout << "Login success.\n";
+            if(r == LOGIN_OK) cout << "Login success.\n";
         }
         else if(opt == 16)
         {
             um.logout();
-            cout << "Logged out.\n";
         }
         else if(opt == 17)
         {
             int postId;
             postId = readInt("Input Post ID: ");
-            int r = um.toggleFavourite(postId);
-            if(r == 1) cout << "Favourite toggled.\n";
+            um.toggleFavourite(postId);
         }
         else if(opt == 18)
         {
@@ -360,15 +386,18 @@ int main()
         else if(opt == 26)
         {
             int pid;
-            string uname;
+            if(!isUserLoggedIn())
+            {
+                cout << "Please login first.\n";
+                continue;
+            }
             pid = readInt("Input Post ID: ");
-            cout << "Input Username: ";
-            getline(cin, uname);
-            ReportStatus s = security.reportPost(pid, uname);
+            ReportStatus s = security.reportPostAsCurrentUser(pid);
             if(s == ReportStatus::SUCCESS) {
                 cout << "Report submitted successfully.\n";
+                cout << "Reports on this post: " << reportMgr.getReportCount(pid) << "\n";
                 if(security.isPostMarked(pid)) {
-                    cout << "This post is now marked (threshold reached).\n";
+                    cout << "This post is now flagged (threshold reached).\n";
                 }
             } else if(s == ReportStatus::DUPLICATE) {
                 cout << "You have already reported this post.\n";
@@ -405,6 +434,17 @@ int main()
         else if(opt == 30)
         {
             runMember4UnitTest();
+        }
+        else if(opt == 31)
+        {
+            um.printMyProfile();
+        }
+        else if(opt == 32)
+        {
+            string tag;
+            cout << "Input Tag: ";
+            getline(cin, tag);
+            um.addTag(tag);
         }
         else
         {

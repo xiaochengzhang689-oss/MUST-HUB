@@ -20,13 +20,17 @@ public:
     int nextPostId = 1;
     int nextReplyId = 1;
 
-    const time_t DOWNGRADE_THRESHOLD = 15;
+    const time_t DOWNGRADE_THRESHOLD = 259200;
 
     PostReplyManager();
 
     bool isBoardExist(int boardId) const;
 
     void refreshDowngradeAllPosts();
+
+    void updatePostDowngradeStatus(Post &post);
+
+    void flagPost(Post &post);
 
     int createPost(int boardId, string authorId, string title, string body);
 

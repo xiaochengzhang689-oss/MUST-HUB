@@ -379,7 +379,8 @@ vector<HotPostResult> PopularityModule::getHotPosts(
             continue;
         }
 
-        if(post.status == PostStatus::DOWNGRADED)
+        if(post.status == PostStatus::DOWNGRADED ||
+           post.status == PostStatus::FLAGGED)
         {
             continue;
         }

@@ -1,4 +1,7 @@
 #include "member1.h"
+#include <cstdio>
+
+static const size_t MAX_SAVE_RECORDS = 100000;
 
 PostReplyManager::PostReplyManager()
 {
@@ -18,15 +21,33 @@ bool PostReplyManager::isBoardExist(int boardId) const
 
 void PostReplyManager::refreshDowngradeAllPosts()
 {
-    time_t now = time(nullptr);
-    for (auto &p : postList)
+    for (size_t i = 0; i < postList.size(); i++)
     {
-        time_t delta = now - p.lastActivityAt;
-        if (delta > DOWNGRADE_THRESHOLD)
-        {
-            p.status = PostStatus::DOWNGRADED;
-        }
+        updatePostDowngradeStatus(postList[i]);
     }
+}
+
+void PostReplyManager::updatePostDowngradeStatus(Post &post)
+{
+    if (post.status == PostStatus::FLAGGED)
+    {
+        return;
+    }
+    if (post.reportCount >= REPORT_THRESHOLD)
+    {
+        post.status = PostStatus::FLAGGED;
+        return;
+    }
+    time_t now = time(nullptr);
+    if (now - post.lastActivityAt > DOWNGRADE_THRESHOLD)
+    {
+        post.status = PostStatus::DOWNGRADED;
+    }
+}
+
+void PostReplyManager::flagPost(Post &post)
+{
+    post.status = PostStatus::FLAGGED;
 }
 
 int PostReplyManager::createPost(int boardId, string authorId, string title, string body)
@@ -153,7 +174,7 @@ void PostReplyManager::printBoardPosts(int boardId)
     for (auto &p : posts)
     {
         cout << "postId:" << p.postId << "|Title:" << p.title
-             << "|Downgraded:" << (p.status == PostStatus::DOWNGRADED ? "Yes" : "No") << endl;
+             << "|Status:" << (p.status == PostStatus::DOWNGRADED ? "DOWNGRADED" : (p.status == PostStatus::FLAGGED ? "FLAGGED" : "NORMAL")) << endl;
     }
 }
 
@@ -184,12 +205,49 @@ void PostReplyManager::writeStr(ofstream &fout, const string &s)
 
 string PostReplyManager::readStr(ifstream &fin)
 {
-    size_t len;
-    fin >> len;
-    fin.ignore();
+    string lenLine;
+    if (!getline(fin, lenLine))
+    {
+        return "";
+    }
+    if (!lenLine.empty() && lenLine[lenLine.size() - 1] == '\r')
+    {
+        lenLine.erase(lenLine.size() - 1);
+    }
+    if (lenLine.empty() || lenLine.size() > 9)
+    {
+        return "";
+    }
+    for (size_t i = 0; i < lenLine.size(); i++)
+    {
+        if (lenLine[i] < '0' || lenLine[i] > '9')
+        {
+            return "";
+        }
+    }
+    size_t len = 0;
+    for (size_t i = 0; i < lenLine.size(); i++)
+    {
+        len = len * 10 + (size_t)(lenLine[i] - '0');
+    }
+    if (len > 1000000)
+    {
+        return "";
+    }
     string s(len, '\0');
     fin.read(&s[0], (streamsize)len);
-    fin.ignore();
+    if ((size_t)fin.gcount() != len)
+    {
+        return "";
+    }
+    char c = '\0';
+    if (fin.get(c))
+    {
+        if (c == '\r' && fin.peek() == '\n')
+        {
+            fin.get();
+        }
+    }
     return s;
 }
 
@@ -239,83 +297,211 @@ void PostReplyManager::saveToFile(const string &filename)
 
 void PostReplyManager::loadFromFile(const string &filename)
 {
-    ifstream fin(filename);
+    ifstream fin(filename, ios::binary);
     if (!fin)
     {
         cout << "[INFO] No save file found, starting fresh.\n";
         return;
     }
-    boardList.clear();
-    postList.clear();
-    replyList.clear();
-    size_t nb;
-    fin >> nb;
-    fin.ignore();
-    for (size_t i = 0; i < nb; i++)
+
+    vector<Board> newBoards;
+    vector<Post> newPosts;
+    vector<Reply> newReplies;
+    int newNextPostId = 1;
+    int newNextReplyId = 1;
+    bool ok = true;
+
+    size_t boardCount = 0;
+    if (!(fin >> boardCount) || boardCount > MAX_SAVE_RECORDS)
     {
-        int id;
-        fin >> id;
-        fin.ignore();
+        ok = false;
+    }
+    fin.ignore(10000, '\n');
+
+    for (size_t i = 0; ok && i < boardCount; i++)
+    {
         Board b;
-        b.boardId = id;
+        b.boardId = 0;
+        b.postCount = 0;
+        b.visibility = true;
+        int visible = 0;
+        if (!(fin >> b.boardId))
+        {
+            ok = false;
+            break;
+        }
+        fin.ignore(10000, '\n');
         b.boardName = readStr(fin);
         b.description = readStr(fin);
-        fin >> b.postCount;
-        int vis;
-        fin >> vis;
-        b.visibility = (vis == 1);
-        fin.ignore();
-        boardList.push_back(b);
+        if (b.boardName.empty() || !(fin >> b.postCount) || !(fin >> visible))
+        {
+            ok = false;
+            break;
+        }
+        fin.ignore(10000, '\n');
+        b.visibility = (visible == 1);
+        newBoards.push_back(b);
     }
-    size_t np;
-    fin >> np;
-    fin.ignore();
-    for (size_t i = 0; i < np; i++)
+
+    size_t postCount = 0;
+    if (ok && !(fin >> postCount))
     {
-        int pid, bid;
-        fin >> pid >> bid;
-        fin.ignore();
+        ok = false;
+    }
+    if (ok && postCount > MAX_SAVE_RECORDS)
+    {
+        ok = false;
+    }
+    fin.ignore(10000, '\n');
+
+    for (size_t i = 0; ok && i < postCount; i++)
+    {
         Post p;
-        p.postId = pid;
-        p.boardId = bid;
+        p.postId = 0;
+        p.boardId = 0;
+        p.status = PostStatus::NORMAL;
+        p.score = 0;
+        p.replyCount = 0;
+        p.reportCount = 0;
+        p.createdAt = 0;
+        p.lastActivityAt = 0;
+        int status = 0;
+        long long createdAt = 0;
+        long long lastActivityAt = 0;
+
+        if (!(fin >> p.postId) || !(fin >> p.boardId))
+        {
+            ok = false;
+            break;
+        }
+        fin.ignore(10000, '\n');
         p.authorId = readStr(fin);
-        int st, score, replyCount, reportCount;
-        long long ct, lat;
-        fin >> st >> score >> replyCount >> reportCount >> ct >> lat;
-        fin.ignore();
-        p.status = static_cast<PostStatus>(st);
-        p.score = score;
-        p.replyCount = replyCount;
-        p.reportCount = reportCount;
-        p.createdAt = (time_t)ct;
-        p.lastActivityAt = (time_t)lat;
+        if (!(fin >> status) || !(fin >> p.score) || !(fin >> p.replyCount) ||
+            !(fin >> p.reportCount) || !(fin >> createdAt) || !(fin >> lastActivityAt))
+        {
+            ok = false;
+            break;
+        }
+        fin.ignore(10000, '\n');
+        if (p.authorId.empty() || status < 0 || status > 2)
+        {
+            ok = false;
+            break;
+        }
+        p.status = static_cast<PostStatus>(status);
+        p.createdAt = (time_t)createdAt;
+        p.lastActivityAt = (time_t)lastActivityAt;
         p.title = readStr(fin);
         p.body = readStr(fin);
-        postList.push_back(p);
+        if (p.title.empty())
+        {
+            ok = false;
+            break;
+        }
+        newPosts.push_back(p);
     }
-    size_t nr;
-    fin >> nr;
-    fin.ignore();
-    for (size_t i = 0; i < nr; i++)
+
+    size_t replyCount = 0;
+    if (ok && !(fin >> replyCount))
     {
-        int rid, pid;
-        fin >> rid >> pid;
-        fin.ignore();
-        Reply r;
-        r.replyId = rid;
-        r.postId = pid;
-        r.authorId = readStr(fin);
-        long long ct;
-        fin >> ct;
-        fin.ignore();
-        r.createdAt = (time_t)ct;
-        r.body = readStr(fin);
-        replyList.push_back(r);
+        ok = false;
     }
-    fin >> nextPostId >> nextReplyId;
-    fin.ignore();
+    if (ok && replyCount > MAX_SAVE_RECORDS)
+    {
+        ok = false;
+    }
+    fin.ignore(10000, '\n');
+
+    for (size_t i = 0; ok && i < replyCount; i++)
+    {
+        Reply r;
+        r.replyId = 0;
+        r.postId = 0;
+        r.createdAt = 0;
+        long long createdAt = 0;
+
+        if (!(fin >> r.replyId) || !(fin >> r.postId))
+        {
+            ok = false;
+            break;
+        }
+        fin.ignore(10000, '\n');
+        r.authorId = readStr(fin);
+        if (!(fin >> createdAt))
+        {
+            ok = false;
+            break;
+        }
+        fin.ignore(10000, '\n');
+        r.createdAt = (time_t)createdAt;
+        r.body = readStr(fin);
+        if (r.authorId.empty() || r.body.empty())
+        {
+            ok = false;
+            break;
+        }
+        newReplies.push_back(r);
+    }
+
+    if (ok && !(fin >> newNextPostId))
+    {
+        ok = false;
+    }
+    if (ok && !(fin >> newNextReplyId))
+    {
+        ok = false;
+    }
+
     fin.close();
-    cout << "[INFO] Data loaded from " << filename << "\n";
+
+    if (!ok)
+    {
+        string backup = filename + ".bad";
+        remove(backup.c_str());
+        if (rename(filename.c_str(), backup.c_str()) == 0)
+        {
+            cout << "[WARN] Data file is corrupted, kept a copy at " << backup << "\n";
+        }
+        else
+        {
+            cout << "[WARN] Data file is corrupted, load aborted: " << filename << "\n";
+        }
+        return;
+    }
+
+    for (size_t i = 0; i < newPosts.size(); i++)
+    {
+        if (newPosts[i].postId >= newNextPostId)
+        {
+            newNextPostId = newPosts[i].postId + 1;
+        }
+    }
+    for (size_t i = 0; i < newReplies.size(); i++)
+    {
+        if (newReplies[i].replyId >= newNextReplyId)
+        {
+            newNextReplyId = newReplies[i].replyId + 1;
+        }
+    }
+    if (newNextPostId <= 0)
+    {
+        newNextPostId = 1;
+    }
+    if (newNextReplyId <= 0)
+    {
+        newNextReplyId = 1;
+    }
+
+    boardList = newBoards;
+    postList = newPosts;
+    replyList = newReplies;
+    nextPostId = newNextPostId;
+    nextReplyId = newNextReplyId;
+
+    cout << "[INFO] Data loaded from " << filename
+         << " (boards: " << boardList.size()
+         << ", posts: " << postList.size()
+         << ", replies: " << replyList.size() << ")\n";
 }
 
 void PostReplyManager::runUnitTest()

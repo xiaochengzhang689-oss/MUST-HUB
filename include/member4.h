@@ -57,16 +57,20 @@ private:
     int nextReportId;
 };
 
+class PostReplyManager;
+
 class ContentSecurity {
 public:
-    ContentSecurity(SensitiveWordFilter& filter, ReportManager& reporter);
+    ContentSecurity(SensitiveWordFilter& filter, ReportManager& reporter, PostReplyManager* postMgr = nullptr);
     CheckResult checkPost(const string& title, const string& content) const;
     CheckResult checkReply(const string& content) const;
     ReportStatus reportPost(int postId, const string& reporterId);
+    ReportStatus reportPostAsCurrentUser(int postId);
     bool isPostMarked(int postId) const;
 private:
     SensitiveWordFilter& filter;
     ReportManager& reporter;
+    PostReplyManager* postMgr;
     CheckResult checkInternal(const string& text) const;
 };
 
