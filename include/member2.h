@@ -94,6 +94,10 @@ public:
     VoteSummary getPostVoteSummary(int postId) const;
     VoteSummary getReplyVoteSummary(int replyId) const;
 
+    // Recompute each post's net vote score (likes - dislikes) and apply the
+    // score-based downgrade rule (net score <= threshold -> DOWNGRADED).
+    void refreshDowngradeByScore();
+
     double calculatePostScore(int postId);
 
     std::vector<HotPostResult> getHotPosts(

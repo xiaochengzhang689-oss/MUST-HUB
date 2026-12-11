@@ -329,11 +329,23 @@ VoteSummary PopularityModule::getReplyVoteSummary(
     );
 }
 
+void PopularityModule::refreshDowngradeByScore()
+{
+    for (auto &post : manager.postList)
+    {
+        VoteSummary summary =
+            countVotes(postVoteRecords, post.postId);
+        post.score = summary.likes - summary.dislikes;
+    }
+
+    manager.refreshDowngradeAllPosts();
+}
+
 double PopularityModule::calculatePostScore(
     int postId
 )
 {
-    manager.refreshDowngradeAllPosts();
+    refreshDowngradeByScore();
 
     Post *post =
         manager.getPostById(postId);
@@ -369,7 +381,7 @@ vector<HotPostResult> PopularityModule::getHotPosts(
         return result;
     }
 
-    manager.refreshDowngradeAllPosts();
+    refreshDowngradeByScore();
 
     for(const auto &post : manager.postList)
     {
@@ -436,7 +448,7 @@ vector<HotPostResult> PopularityModule::getLatestPosts(
         return result;
     }
 
-    manager.refreshDowngradeAllPosts();
+    refreshDowngradeByScore();
 
     for(const auto &post : manager.postList)
     {
@@ -550,7 +562,7 @@ void PopularityModule::printPostPopularity(
     int postId
 )
 {
-    manager.refreshDowngradeAllPosts();
+    refreshDowngradeByScore();
 
     Post *post =
         manager.getPostById(postId);

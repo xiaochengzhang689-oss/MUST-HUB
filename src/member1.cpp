@@ -2,6 +2,7 @@
 #include <cstdio>
 
 static const size_t MAX_SAVE_RECORDS = 100000;
+static const int DOWNGRADE_NET_THRESHOLD = -3;
 
 PostReplyManager::PostReplyManager()
 {
@@ -38,10 +39,15 @@ void PostReplyManager::updatePostDowngradeStatus(Post &post)
         post.status = PostStatus::FLAGGED;
         return;
     }
-    time_t now = time(nullptr);
-    if (now - post.lastActivityAt > DOWNGRADE_THRESHOLD)
+    // Downgrade is driven by the net vote score (likes - dislikes), not by
+    // inactivity. Member2 refreshes post.score before calling this.
+    if (post.score <= DOWNGRADE_NET_THRESHOLD)
     {
         post.status = PostStatus::DOWNGRADED;
+    }
+    else
+    {
+        post.status = PostStatus::NORMAL;
     }
 }
 
